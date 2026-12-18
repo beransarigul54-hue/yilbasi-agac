@@ -1,0 +1,1202 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>2027 Yılbaşı Ağacı - Kişiye Özel Dilek Ağacı</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter & Playfair Display -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Playfair+Display:ital,wght@0,600;0,700;1,600&display=swap" rel="stylesheet">
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        serif: ['Playfair Display', 'serif'],
+                    },
+                    colors: {
+                        night: '#060c1d',
+                        pine: '#0f3d2e',
+                        gold: '#f5c542',
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* Genel Atmosfer ve Koyu Gece Gökyüzü Arka Planı */
+        body {
+            background: radial-gradient(circle at 50% 0%, #172554 0%, #091128 52%, #030712 100%);
+            min-height: 100vh;
+            overflow-x: hidden;
+            color: #f8fafc;
+        }
+
+        /* Kar Yağışı ve Parıldayan Yıldızlar Canvas */
+        #snowCanvas {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 1;
+        }
+
+        /* Cam Efekti (Glassmorphism) */
+        .glass {
+            background: rgba(15, 23, 42, 0.68);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.13);
+        }
+
+        /* Sayaç Rakamlarının Kaymadan / Titremeden Değişmesi İçin */
+        .tabular-nums {
+            font-variant-numeric: tabular-nums;
+        }
+
+        /* Ağaç Tepesi Yıldız Parlama Animasyonu */
+        @keyframes starGlow {
+            0%, 100% {
+                filter: drop-shadow(0 0 12px #f5c542) drop-shadow(0 0 28px #f59e0b);
+                transform: scale(1) rotate(0deg);
+            }
+            50% {
+                filter: drop-shadow(0 0 20px #fef08a) drop-shadow(0 0 42px #f59e0b);
+                transform: scale(1.08) rotate(3deg);
+            }
+        }
+        .tree-star {
+            animation: starGlow 3s ease-in-out infinite;
+            transform-origin: center;
+        }
+
+        /* Yanıp Sönen Ağaç Işıkları */
+        @keyframes twinkle {
+            0%, 100% { opacity: 0.3; transform: scale(0.85); }
+            50% { opacity: 1; transform: scale(1.25); }
+        }
+        .light-dot {
+            animation: twinkle var(--duration, 2s) ease-in-out infinite;
+            animation-delay: var(--delay, 0s);
+            transform-box: fill-box;
+            transform-origin: center;
+        }
+
+        /* Ağaç Üzerindeki Süslerin Konumu, Sallanma ve Hover Efektleri */
+        .ornament-node {
+            position: absolute;
+            transform: translate(-50%, -50%);
+            cursor: pointer;
+            pointer-events: auto;
+            transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1), filter 0.25s ease;
+            z-index: 15;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+        .ornament-node:hover {
+            transform: translate(-50%, -50%) scale(1.28) rotate(-4deg);
+            z-index: 30;
+            filter: drop-shadow(0 0 14px rgba(254, 240, 138, 0.85));
+        }
+        .ornament-node:active {
+            transform: translate(-50%, -50%) scale(1.1);
+        }
+
+        @keyframes ornamentSway {
+            0%, 100% { transform: translate(-50%, -50%) rotate(-3.5deg); }
+            50% { transform: translate(-50%, -50%) rotate(3.5deg); }
+        }
+        .ornament-sway {
+            animation: ornamentSway 4.2s ease-in-out infinite;
+            animation-delay: var(--sway-delay, 0s);
+        }
+        .ornament-sway:hover {
+            animation-play-state: paused;
+        }
+
+        /* Modal Açılış Animasyonu */
+        @keyframes modalPop {
+            0% { opacity: 0; transform: scale(0.92) translateY(12px); }
+            100% { opacity: 1; transform: scale(1) translateY(0); }
+        }
+        .modal-content {
+            animation: modalPop 0.24s ease-out forwards;
+        }
+
+        /* Özel Scrollbar */
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.5); }
+        ::-webkit-scrollbar-thumb { background: rgba(245, 197, 66, 0.4); border-radius: 99px; }
+        ::-webkit-scrollbar-thumb:hover { background: rgba(245, 197, 66, 0.75); }
+    </style>
+</head>
+<body class="relative flex flex-col justify-between antialiased selection:bg-amber-400 selection:text-slate-950">
+
+    <!-- Arka Plan Kar Yağışı ve Yıldızlar Canvas -->
+    <canvas id="snowCanvas"></canvas>
+
+    <!-- Bildirim (Toast) Kutusu -->
+    <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-[100] hidden items-center gap-2 rounded-full glass border-amber-400/45 bg-slate-900/95 px-5 py-3 text-sm font-medium text-amber-100 shadow-2xl">
+        <span id="toastIcon">✨</span>
+        <span id="toastMessage">Bildirim mesajı</span>
+    </div>
+
+    <!-- Üst Alan: Ses Butonu, Süs Sayacı, Başlık ve Geri Sayım -->
+    <header class="relative z-10 w-full px-3 pt-5 pb-2 sm:px-6 sm:pt-7">
+        <div class="mx-auto max-w-4xl flex flex-col items-center text-center gap-3">
+
+            <!-- Üst Bilgi Barı -->
+            <div class="w-full flex items-center justify-between gap-2 max-w-xl">
+                <!-- Süs / Dilek Sayacı Rozeti -->
+                <div class="glass flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs sm:text-sm text-slate-100 border-amber-300/25 shadow">
+                    <span>🎄</span>
+                    <span id="ornamentCountBadge" class="font-medium text-amber-200">0 Süs / Dilek</span>
+                </div>
+
+                <!-- Sağ Üst Müzik Aç/Kapat Butonu -->
+                <button id="musicToggleBtn" type="button" class="glass flex items-center gap-2 rounded-full px-4 py-1.5 text-xs sm:text-sm font-medium text-amber-200 border-amber-400/45 bg-amber-500/15 hover:bg-slate-800/85 hover:border-amber-300 transition active:scale-95">
+                    <span id="musicIcon">🔔</span>
+                    <span id="musicLabel">Ses Açık</span>
+                </button>
+            </div>
+
+            <!-- Kişiselleştirilebilir Başlık -->
+            <h1 id="treeTitleDisplay" class="font-serif text-3xl sm:text-5xl font-bold tracking-tight text-transparent bg-clip-text bg-gradient-to-r from-amber-200 via-yellow-100 to-amber-300 drop-shadow-[0_2px_14px_rgba(245,197,66,0.35)] px-2 mt-1">
+                2027 Yılbaşı Ağacım
+            </h1>
+            <p class="text-xs sm:text-sm text-slate-300/90 max-w-md px-2">
+                Ağaçtaki süslere tıklayarak dilekleri oku veya kendi süsünü asıp yeni yıla güzel bir anı bırak!
+            </p>
+
+            <!-- 2027 Geri Sayım Sayacı (Mobil Uyumlu, Taşma Yapmaz) -->
+            <div id="countdownWrapper" class="mt-1 w-full max-w-[360px] sm:max-w-md glass rounded-2xl px-2.5 py-3 sm:px-6 sm:py-3.5 border-amber-300/25 shadow-xl">
+                <div id="countdownGrid" class="grid grid-cols-4 gap-1.5 sm:gap-3 items-center">
+                    <div class="flex flex-col items-center justify-center rounded-xl bg-slate-900/55 border border-white/5 py-2 px-1">
+                        <span id="count-days" class="text-xl sm:text-3xl font-bold text-amber-300 tabular-nums leading-none">00</span>
+                        <span class="text-[10px] sm:text-xs text-slate-400 uppercase tracking-wider mt-1.5">Gün</span>
+                    </div>
+                    <div class="flex flex-col items-center justify-center rounded-xl bg-slate-900/55 border border-white/5 py-2 px-1">
+                        <span id="count-hours" class="text-xl sm:text-3xl font-bold text-amber-300 tabular-nums leading-none">00</span>
+                        <span class="text-[10px] sm:text-xs text-slate-400 uppercase tracking-wider mt-1.5">Saat</span>
+                    </div>
+                    <div class="flex flex-col items-center justify-center rounded-xl bg-slate-900/55 border border-white/5 py-2 px-1">
+                        <span id="count-minutes" class="text-xl sm:text-3xl font-bold text-amber-300 tabular-nums leading-none">00</span>
+                        <span class="text-[10px] sm:text-xs text-slate-400 uppercase tracking-wider mt-1.5">Dakika</span>
+                    </div>
+                    <div class="flex flex-col items-center justify-center rounded-xl bg-slate-900/55 border border-white/5 py-2 px-1">
+                        <span id="count-seconds" class="text-xl sm:text-3xl font-bold text-amber-300 tabular-nums leading-none">00</span>
+                        <span class="text-[10px] sm:text-xs text-slate-400 uppercase tracking-wider mt-1.5">Saniye</span>
+                    </div>
+                </div>
+                <!-- 1 Ocak Kutlama Mesajı -->
+                <div id="newYearBanner" class="hidden py-2 text-center">
+                    <span class="font-serif text-xl sm:text-2xl font-bold text-amber-300 drop-shadow">🎉 Mutlu Yıllar 2027! 🥂</span>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Merkez: Etkileşimli Yılbaşı Ağacı -->
+    <main class="relative z-10 flex-1 flex flex-col items-center justify-center px-2 py-4">
+        <div id="treeContainer" class="relative w-[310px] h-[425px] sm:w-[400px] sm:h-[545px] select-none">
+
+            <!-- Detaylı Çam Ağacı SVG -->
+            <svg viewBox="0 0 400 540" class="w-full h-full drop-shadow-[0_18px_35px_rgba(0,0,0,0.65)]" xmlns="http://www.w3.org/2000/svg">
+                <defs>
+                    <linearGradient id="pineGrad1" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stop-color="#1f7a53"/>
+                        <stop offset="100%" stop-color="#0b3b29"/>
+                    </linearGradient>
+                    <linearGradient id="pineGrad2" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stop-color="#176142"/>
+                        <stop offset="100%" stop-color="#072b1e"/>
+                    </linearGradient>
+                    <linearGradient id="pineGrad3" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stop-color="#134e35"/>
+                        <stop offset="100%" stop-color="#052116"/>
+                    </linearGradient>
+                    <linearGradient id="trunkGrad" x1="0" y1="0" x2="1" y2="0">
+                        <stop offset="0%" stop-color="#3b2314"/>
+                        <stop offset="50%" stop-color="#5c3821"/>
+                        <stop offset="100%" stop-color="#2e1a0e"/>
+                    </linearGradient>
+                    <linearGradient id="starGrad" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stop-color="#fef08a"/>
+                        <stop offset="50%" stop-color="#f5c542"/>
+                        <stop offset="100%" stop-color="#d97706"/>
+                    </linearGradient>
+                    <radialGradient id="snowFloor" cx="50%" cy="50%" r="50%">
+                        <stop offset="0%" stop-color="rgba(226, 232, 240, 0.35)"/>
+                        <stop offset="100%" stop-color="rgba(226, 232, 240, 0)"/>
+                    </radialGradient>
+                </defs>
+
+                <!-- Karlı Zemin -->
+                <ellipse cx="200" cy="495" rx="165" ry="28" fill="url(#snowFloor)"/>
+
+                <!-- Ağaç Gövdesi -->
+                <rect x="176" y="425" width="48" height="65" rx="6" fill="url(#trunkGrad)"/>
+
+                <!-- Alt Katman -->
+                <path d="M200 220 L55 435 Q200 462 345 435 Z" fill="url(#pineGrad3)" stroke="#0e422c" stroke-width="2" stroke-linejoin="round"/>
+                <!-- Orta Katman -->
+                <path d="M200 135 L85 335 Q200 362 315 335 Z" fill="url(#pineGrad2)" stroke="#125036" stroke-width="2" stroke-linejoin="round"/>
+                <!-- Üst Katman -->
+                <path d="M200 62 L120 225 Q200 245 280 225 Z" fill="url(#pineGrad1)" stroke="#186344" stroke-width="2" stroke-linejoin="round"/>
+
+                <!-- Altın Girland Şeritler -->
+                <path d="M150 165 Q205 190 252 162" fill="none" stroke="rgba(245, 197, 66, 0.5)" stroke-width="3" stroke-linecap="round" stroke-dasharray="4 4"/>
+                <path d="M118 275 Q200 315 285 268" fill="none" stroke="rgba(245, 197, 66, 0.5)" stroke-width="3.5" stroke-linecap="round" stroke-dasharray="5 5"/>
+                <path d="M85 385 Q200 430 318 378" fill="none" stroke="rgba(245, 197, 66, 0.5)" stroke-width="4" stroke-linecap="round" stroke-dasharray="5 5"/>
+
+                <!-- Yanıp Sönen Işıklar (JS ile doldurulur) -->
+                <g id="treeLights"></g>
+
+                <!-- Hediye Paketleri -->
+                <g transform="translate(102, 442)">
+                    <rect x="0" y="10" width="44" height="36" rx="5" fill="#dc2626"/>
+                    <rect x="18" y="10" width="8" height="36" fill="#facc15"/>
+                    <rect x="0" y="24" width="44" height="8" fill="#facc15"/>
+                    <path d="M22 10 C12 -2, 8 6, 22 10 C36 6, 32 -2, 22 10" fill="#facc15"/>
+                </g>
+                <g transform="translate(248, 446)">
+                    <rect x="0" y="10" width="48" height="32" rx="5" fill="#2563eb"/>
+                    <rect x="20" y="10" width="8" height="32" fill="#f8fafc"/>
+                    <rect x="0" y="22" width="48" height="7" fill="#f8fafc"/>
+                    <path d="M24 10 C14 0, 10 8, 24 10 C38 8, 34 0, 24 10" fill="#f8fafc"/>
+                </g>
+
+                <!-- Tepedeki Parlayan Yıldız -->
+                <g class="tree-star" transform="translate(200, 48)">
+                    <polygon points="0,-32 8,-10 31,-10 12,4 19,26 0,13 -19,26 -12,4 -31,-10 -8,-10" fill="url(#starGrad)" stroke="#fef9c3" stroke-width="1.5" stroke-linejoin="round"/>
+                </g>
+            </svg>
+
+            <!-- Tıklanabilir Süsler Katmanı -->
+            <div id="ornamentsLayer" class="absolute inset-0 pointer-events-none"></div>
+        </div>
+
+        <!-- Ana Aksiyon Butonları -->
+        <div class="mt-5 flex flex-wrap items-center justify-center gap-3 sm:gap-4 px-2">
+            <button id="openAddModalBtn" type="button" class="flex items-center gap-2 rounded-2xl bg-gradient-to-r from-red-600 to-rose-600 px-5 py-3.5 sm:px-6 text-sm sm:text-base font-semibold text-white shadow-[0_10px_25px_rgba(220,38,38,0.4)] hover:from-red-500 hover:to-rose-500 hover:-translate-y-0.5 transition active:scale-95">
+                <span class="text-lg">🎁</span>
+                <span>Ağaca Süs As / Mesaj Bırak</span>
+            </button>
+
+            <button id="openShareModalBtn" type="button" class="glass flex items-center gap-2 rounded-2xl border-amber-400/40 px-5 py-3.5 sm:px-6 text-sm sm:text-base font-semibold text-amber-200 hover:bg-slate-800/80 hover:border-amber-300 hover:-translate-y-0.5 transition active:scale-95">
+                <span class="text-lg">🔗</span>
+                <span>Bu Ağacı Paylaş / Özelleştir</span>
+            </button>
+        </div>
+    </main>
+
+    <!-- Alt Bilgi -->
+    <footer class="relative z-10 py-4 text-center text-xs text-slate-400/80 px-4">
+        <p>✨ Tüm mesajlar ve özel ağaç bağlantıları sadece tarayıcınızda saklanır & URL ile paylaşılır.</p>
+    </footer>
+
+    <!-- ========================================== -->
+    <!-- MODAL 1: SÜS AS / MESAJ BIRAK              -->
+    <!-- ========================================== -->
+    <div id="addModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/75 backdrop-blur-sm p-4">
+        <div class="modal-content glass w-full max-w-md rounded-3xl border-amber-300/25 p-6 shadow-2xl relative">
+            <button type="button" data-close="addModal" class="absolute top-4 right-4 rounded-full p-2 text-slate-400 hover:bg-slate-800 hover:text-white transition">✕</button>
+
+            <h2 class="font-serif text-2xl font-bold text-amber-200 flex items-center gap-2">
+                <span>🎄</span> Ağaca Süs As
+            </h2>
+            <p class="text-xs sm:text-sm text-slate-300 mt-1">Yeni yıl dileğini yaz ve ağacı süsle!</p>
+
+            <form id="addOrnamentForm" class="mt-5 space-y-4">
+                <div>
+                    <label for="senderName" class="block text-xs font-medium text-slate-300 mb-1.5">Gönderen Adı</label>
+                    <input id="senderName" type="text" maxlength="28" required placeholder="Örn: Elif, Can, Annem..." class="w-full rounded-xl bg-slate-900/80 border border-slate-700 px-4 py-2.5 text-sm text-white placeholder-slate-500 focus:border-amber-400 focus:outline-none focus:ring-2 focus:ring-amber-400/20 transition">
+                </div>
+
+                <div>
+                    <span class="block text-xs font-medium text-slate-300 mb-2">Süs Rengi / Türü Seç</span>
+                    <div id="ornamentTypeSelector" class="grid grid-cols-5 gap-2"></div>
+                </div>
+
+                <div>
+                    <label for="wishMessage" class="block text-xs font-medium text-slate-300 mb-1.5">Yılbaşı Dileğin / Mesajın</label>
+                    <textarea id="wishMessage" rows="3" maxlength="220" required placeholder="Yeni yılda tüm dileklerin gerçek olsun..." class="w-full rounded-xl bg-slate-900/80 border border-slate-700 px-4 py-2.5 text-sm text-white placeholder-slate-500 focus:border-amber-400 focus:outline-none focus:ring-2 focus:ring-amber-400/20 transition resize-none"></textarea>
+                    <div class="text-right text-[11px] text-slate-400 mt-1"><span id="charCount">0</span>/220</div>
+                </div>
+
+                <div class="flex items-center justify-end gap-2 pt-2">
+                    <button type="button" data-close="addModal" class="rounded-xl px-4 py-2.5 text-sm font-medium text-slate-300 hover:bg-slate-800 transition">Vazgeç</button>
+                    <button type="submit" class="rounded-xl bg-gradient-to-r from-amber-500 to-yellow-500 px-5 py-2.5 text-sm font-bold text-slate-950 shadow-lg hover:from-amber-400 hover:to-yellow-400 transition active:scale-95">
+                        Ağaca As ✨
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- MODAL 2: SÜS MESAJ KARTI (OKUMA)           -->
+    <!-- ========================================== -->
+    <div id="viewModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/75 backdrop-blur-sm p-4">
+        <div class="modal-content glass w-full max-w-sm rounded-3xl border-amber-300/30 p-6 shadow-2xl relative text-center overflow-hidden">
+            <div class="absolute -top-12 -right-12 w-28 h-28 bg-amber-400/15 rounded-full blur-2xl"></div>
+            <div class="absolute -bottom-12 -left-12 w-28 h-28 bg-red-500/15 rounded-full blur-2xl"></div>
+
+            <button type="button" data-close="viewModal" class="absolute top-4 right-4 rounded-full p-2 text-slate-400 hover:bg-slate-800 hover:text-white transition z-10">✕</button>
+
+            <div id="viewOrnamentBadge" class="mx-auto mb-3 flex h-16 w-16 items-center justify-center rounded-full bg-slate-900/70 border border-white/10 shadow-inner text-4xl">
+                🎄
+            </div>
+
+            <p class="text-[11px] uppercase tracking-widest text-amber-300/80 font-semibold">Yılbaşı Dileği</p>
+            <h3 id="viewSender" class="font-serif text-2xl font-bold text-white mt-1">Gönderen</h3>
+
+            <div class="my-5 rounded-2xl bg-slate-900/60 border border-white/10 p-4 text-sm sm:text-base leading-relaxed text-slate-100 italic">
+                “<span id="viewMessage">Mesaj burada görünecek.</span>”
+            </div>
+
+            <div class="flex items-center justify-center gap-2">
+                <button id="deleteOrnamentBtn" type="button" class="rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-2 text-xs font-medium text-red-300 hover:bg-red-500/20 transition">
+                    🗑️ Bu Süsü Kaldır
+                </button>
+                <button type="button" data-close="viewModal" class="rounded-xl bg-amber-400 px-5 py-2 text-xs font-bold text-slate-950 hover:bg-amber-300 transition">
+                    Kapat
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- MODAL 3: PAYLAŞ & KİŞİSELLEŞTİR            -->
+    <!-- ========================================== -->
+    <div id="shareModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/75 backdrop-blur-sm p-4">
+        <div class="modal-content glass w-full max-w-md rounded-3xl border-amber-300/25 p-6 shadow-2xl relative">
+            <button type="button" data-close="shareModal" class="absolute top-4 right-4 rounded-full p-2 text-slate-400 hover:bg-slate-800 hover:text-white transition">✕</button>
+
+            <h2 class="font-serif text-2xl font-bold text-amber-200 flex items-center gap-2">
+                <span>🔗</span> Ağacını Özelleştir & Paylaş
+            </h2>
+            <p class="text-xs sm:text-sm text-slate-300 mt-1">
+                Ağacının başlığını belirle ve tüm süslerinle birlikte sadece sana özel linkini oluştur!
+            </p>
+
+            <div class="mt-5 space-y-4">
+                <div>
+                    <label for="customTitleInput" class="block text-xs font-medium text-slate-300 mb-1.5">Ağacının Başlığı</label>
+                    <input id="customTitleInput" type="text" maxlength="45" placeholder="Örn: Elif'in 2027 Yılbaşı Ağacı" class="w-full rounded-xl bg-slate-900/80 border border-slate-700 px-4 py-2.5 text-sm text-white focus:border-amber-400 focus:outline-none transition">
+                </div>
+
+                <button id="generateLinkBtn" type="button" class="w-full rounded-xl bg-gradient-to-r from-amber-500 to-yellow-500 py-3 text-sm font-bold text-slate-950 shadow-lg hover:from-amber-400 hover:to-yellow-400 transition active:scale-95">
+                    ✨ Özel Link Oluştur
+                </button>
+
+                <div id="shareLinkResult" class="hidden space-y-2 pt-1">
+                    <label class="block text-xs font-medium text-emerald-300">Kişiye Özel Paylaşım Linkin Hazır!</label>
+                    <div class="flex items-center gap-2">
+                        <input id="shareLinkInput" type="text" readonly class="flex-1 rounded-xl bg-slate-950/90 border border-emerald-500/40 px-3 py-2.5 text-xs text-slate-200 focus:outline-none select-all">
+                        <button id="copyLinkBtn" type="button" class="rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-bold text-white hover:bg-emerald-500 transition active:scale-95 whitespace-nowrap">
+                            Kopyala
+                        </button>
+                    </div>
+                    <p class="text-[11px] text-slate-400">
+                        Bu linki kime atarsan sadece senin başlığını ve şu an ağaçtaki süslerini/mesajlarını görür.
+                    </p>
+                </div>
+
+                <div class="border-t border-white/10 pt-3 flex items-center justify-between text-xs">
+                    <button id="resetTreeBtn" type="button" class="text-slate-400 hover:text-red-300 transition underline underline-offset-2">
+                        Varsayılan ağaca sıfırla
+                    </button>
+                    <span class="text-slate-500">Backend gerektirmez</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /* =========================================================
+           1. İZOLE GERİ SAYIM SAYACI (İLK ÖNCE VE GÜVENLE BAŞLATILIR)
+              Diğer scriptlerde herhangi bir hata olsa bile asla bozulmaz.
+        ========================================================= */
+        function updateCountdown() {
+            try {
+                const daysEl = document.getElementById('count-days');
+                const hoursEl = document.getElementById('count-hours');
+                const minutesEl = document.getElementById('count-minutes');
+                const secondsEl = document.getElementById('count-seconds');
+                const gridEl = document.getElementById('countdownGrid');
+                const bannerEl = document.getElementById('newYearBanner');
+
+                if (!daysEl || !hoursEl || !minutesEl || !secondsEl) return;
+
+                const now = new Date();
+                const currentYear = now.getFullYear();
+
+                // Sayısal Date constructor (Safari/iOS/Chrome tam uyumlu)
+                const baseTarget2027 = new Date(2027, 0, 1, 0, 0, 0).getTime();
+                const nowTime = now.getTime();
+
+                // 1 Ocak günü kutlama mesajı göster
+                if (now.getMonth() === 0 && now.getDate() === 1 && currentYear === 2027) {
+                    if (gridEl) gridEl.classList.add('hidden');
+                    if (bannerEl) bannerEl.classList.remove('hidden');
+                    return;
+                }
+
+                // Hedef geçtiyse otomatik bir sonraki yılbaşına ayarla
+                let targetDate = baseTarget2027;
+                if (nowTime >= baseTarget2027) {
+                    targetDate = new Date(currentYear + 1, 0, 1, 0, 0, 0).getTime();
+                }
+
+                const diff = Math.max(0, targetDate - nowTime);
+
+                const days = Math.floor(diff / (1000 * 60 * 60 * 24));
+                const hours = Math.floor((diff / (1000 * 60 * 60)) % 24);
+                const minutes = Math.floor((diff / (1000 * 60)) % 60);
+                const seconds = Math.floor((diff / 1000) % 60);
+
+                if (gridEl) gridEl.classList.remove('hidden');
+                if (bannerEl) bannerEl.classList.add('hidden');
+
+                daysEl.textContent = String(days).padStart(2, '0');
+                hoursEl.textContent = String(hours).padStart(2, '0');
+                minutesEl.textContent = String(minutes).padStart(2, '0');
+                secondsEl.textContent = String(seconds).padStart(2, '0');
+            } catch (err) {
+                console.error('Sayaç güncellenirken hata:', err);
+            }
+        }
+
+        // Geri sayımı 0 gecikmeyle anında başlat
+        try {
+            updateCountdown();
+            setInterval(updateCountdown, 1000);
+        } catch (err) {
+            console.error('Sayaç başlatma hatası:', err);
+        }
+
+        /* =========================================================
+           2. SABİTLER, SÜS TİPLERİ VE VARSAYILAN VERİ
+        ========================================================= */
+        const STORAGE_KEY = 'yilbasi_agaci_2027_state_v1';
+
+        const ORNAMENT_TYPES = [
+            { id: 'red_ball', label: 'Kırmızı Top', emoji: '🔴', color: '#ef4444' },
+            { id: 'gold_ball', label: 'Altın Top', emoji: '🟡', color: '#f5c542' },
+            { id: 'gift', label: 'Hediye', emoji: '🎁', color: '#3b82f6' },
+            { id: 'bell', label: 'Çan', emoji: '🔔', color: '#fbbf24' },
+            { id: 'candy', label: 'Baston Şeker', emoji: '🍬', color: '#ec4899' }
+        ];
+
+        const ORNAMENT_SLOTS = [
+            { x: 50, y: 24 },
+            { x: 42, y: 31 }, { x: 58, y: 32 },
+            { x: 50, y: 39 }, { x: 35, y: 45 }, { x: 64, y: 46 },
+            { x: 45, y: 52 }, { x: 56, y: 54 },
+            { x: 29, y: 60 }, { x: 71, y: 61 },
+            { x: 40, y: 66 }, { x: 51, y: 68 }, { x: 62, y: 67 },
+            { x: 24, y: 74 }, { x: 76, y: 74 },
+            { x: 36, y: 76 }, { x: 50, y: 78 }, { x: 65, y: 76 }
+        ];
+
+        const DEFAULT_STATE = {
+            title: '2027 Yılbaşı Ağacım',
+            ornaments: [
+                {
+                    id: 'def-1',
+                    name: 'Selin',
+                    type: 'gold_ball',
+                    message: '2027 sana sağlık, huzur ve bolca kahkaha getirsin! İyi ki varsın ✨',
+                    x: 42,
+                    y: 31
+                },
+                {
+                    id: 'def-2',
+                    name: 'Mert',
+                    type: 'gift',
+                    message: 'Yeni yılda tüm hayallerinin birer birer gerçek olmasını diliyorum! 🎁',
+                    x: 58,
+                    y: 32
+                },
+                {
+                    id: 'def-3',
+                    name: 'Ayşe',
+                    type: 'red_ball',
+                    message: 'Yeni yılın ilk gününden son gününe kadar mutlu olmanı dilerim. Mutlu yıllar! 🎄',
+                    x: 35,
+                    y: 45
+                },
+                {
+                    id: 'def-4',
+                    name: 'Kerem',
+                    type: 'bell',
+                    message: 'Tüm kapılar sana açılsın, harika bir 2027 olsun! 🔔',
+                    x: 64,
+                    y: 46
+                },
+                {
+                    id: 'def-5',
+                    name: 'Zeynep',
+                    type: 'candy',
+                    message: 'Tatlı anılarla dolu, sıcacık bir yıl olsun 🍬❤️',
+                    x: 50,
+                    y: 68
+                }
+            ]
+        };
+
+        let appState = null;
+        let selectedOrnamentType = 'red_ball';
+        let activeViewOrnamentId = null;
+        let toastTimer = null;
+
+        /* =========================================================
+           3. UTF-8 GÜVENLİ BASE64 ENCODE / DECODE (TÜRKÇE DESTEKLİ)
+        ========================================================= */
+        function encodeStateToBase64(obj) {
+            const jsonStr = JSON.stringify(obj);
+            if (window.TextEncoder) {
+                const bytes = new TextEncoder().encode(jsonStr);
+                let binary = '';
+                for (let i = 0; i < bytes.length; i++) {
+                    binary += String.fromCharCode(bytes[i]);
+                }
+                return btoa(binary);
+            }
+            return btoa(unescape(encodeURIComponent(jsonStr)));
+        }
+
+        function decodeStateFromBase64(b64) {
+            const binary = atob(b64);
+            let jsonStr = '';
+            if (window.TextDecoder) {
+                const bytes = new Uint8Array(binary.length);
+                for (let i = 0; i < binary.length; i++) {
+                    bytes[i] = binary.charCodeAt(i);
+                }
+                jsonStr = new TextDecoder().decode(bytes);
+            } else {
+                jsonStr = decodeURIComponent(escape(binary));
+            }
+            return JSON.parse(jsonStr);
+        }
+
+        /* =========================================================
+           4. VERİ YÜKLEME VE KAYDETME (URL HASH + LOCALSTORAGE)
+        ========================================================= */
+        function loadInitialState() {
+            // Öncelik 1: URL Hash (#data=...)
+            try {
+                const hash = window.location.hash || '';
+                if (hash.includes('#data=')) {
+                    const encoded = hash.split('#data=')[1].split('&')[0];
+                    if (encoded) {
+                        const parsed = decodeStateFromBase64(decodeURIComponent(encoded));
+                        if (parsed && Array.isArray(parsed.ornaments)) {
+                            return {
+                                title: typeof parsed.title === 'string' && parsed.title.trim() ? parsed.title.trim() : DEFAULT_STATE.title,
+                                ornaments: parsed.ornaments
+                            };
+                        }
+                    }
+                }
+            } catch (e) {
+                console.warn('URL hash çözülemedi:', e);
+            }
+
+            // Öncelik 2: localStorage
+            try {
+                const saved = localStorage.getItem(STORAGE_KEY);
+                if (saved) {
+                    const parsed = JSON.parse(saved);
+                    if (parsed && Array.isArray(parsed.ornaments)) {
+                        return {
+                            title: typeof parsed.title === 'string' && parsed.title.trim() ? parsed.title.trim() : DEFAULT_STATE.title,
+                            ornaments: parsed.ornaments
+                        };
+                    }
+                }
+            } catch (e) {
+                console.warn('localStorage okunamadı:', e);
+            }
+
+            // Öncelik 3: Varsayılan durum
+            return JSON.parse(JSON.stringify(DEFAULT_STATE));
+        }
+
+        function saveToLocalStorage(state) {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+            } catch (e) {
+                console.warn('localStorage kayıt hatası:', e);
+            }
+        }
+
+        function updateURLHash(state) {
+            try {
+                const encoded = encodeStateToBase64(state);
+                history.replaceState(null, '', '#data=' + encoded);
+            } catch (e) {
+                console.warn('URL hash güncelleme hatası:', e);
+            }
+        }
+
+        /* =========================================================
+           5. ARAYÜZ ÇİZİMİ, SÜS SAYACI VE IŞIKLAR
+        ========================================================= */
+        function getOrnamentMeta(typeId) {
+            return ORNAMENT_TYPES.find(t => t.id === typeId) || ORNAMENT_TYPES[0];
+        }
+
+        function updateOrnamentCountBadge() {
+            const badge = document.getElementById('ornamentCountBadge');
+            if (!badge || !appState || !Array.isArray(appState.ornaments)) return;
+            const count = appState.ornaments.length;
+            badge.textContent = `${count} Süs / Dilek`;
+        }
+
+        function getNextOrnamentPosition() {
+            const usedCount = appState.ornaments.length;
+            if (usedCount < ORNAMENT_SLOTS.length) {
+                return ORNAMENT_SLOTS[usedCount];
+            }
+            const y = 30 + Math.random() * 48;
+            const maxOffset = ((y - 18) / 62) * 26;
+            const x = 50 + (Math.random() * 2 - 1) * maxOffset;
+            return { x: Number(x.toFixed(1)), y: Number(y.toFixed(1)) };
+        }
+
+        function renderLights() {
+            const group = document.getElementById('treeLights');
+            if (!group) return;
+            const colors = ['#fde047', '#f87171', '#60a5fa', '#4ade80', '#fef08a', '#f472b6'];
+            const points = [
+                [175, 130], [225, 140], [150, 175], [200, 185], [250, 172],
+                [135, 225], [185, 232], [235, 228], [268, 222],
+                [122, 285], [170, 295], [220, 290], [275, 280],
+                [100, 345], [150, 355], [200, 360], [250, 352], [300, 340],
+                [88, 398], [140, 412], [200, 418], [260, 410], [312, 396]
+            ];
+
+            let html = '';
+            points.forEach((pt, idx) => {
+                const color = colors[idx % colors.length];
+                const duration = (1.6 + (idx % 5) * 0.4).toFixed(1);
+                const delay = ((idx % 6) * 0.25).toFixed(2);
+                html += `<circle class="light-dot" cx="${pt[0]}" cy="${pt[1]}" r="4.5" fill="${color}" style="--duration:${duration}s; --delay:${delay}s; filter: drop-shadow(0 0 6px ${color});" />`;
+            });
+            group.innerHTML = html;
+        }
+
+        function renderOrnamentTypeSelector() {
+            const container = document.getElementById('ornamentTypeSelector');
+            if (!container) return;
+            container.innerHTML = '';
+
+            ORNAMENT_TYPES.forEach(type => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                const isSelected = selectedOrnamentType === type.id;
+                btn.className = `flex flex-col items-center justify-center rounded-xl py-2.5 border text-2xl transition active:scale-95 ${
+                    isSelected
+                        ? 'bg-amber-400/20 border-amber-400 shadow-[0_0_12px_rgba(245,197,66,0.35)]'
+                        : 'bg-slate-900/70 border-slate-700 hover:border-slate-500'
+                }`;
+                btn.title = type.label;
+                btn.textContent = type.emoji;
+                btn.addEventListener('click', () => {
+                    selectedOrnamentType = type.id;
+                    renderOrnamentTypeSelector();
+                });
+                container.appendChild(btn);
+            });
+        }
+
+        function renderApp() {
+            const titleEl = document.getElementById('treeTitleDisplay');
+            if (titleEl) titleEl.textContent = appState.title;
+            updateOrnamentCountBadge();
+
+            const layer = document.getElementById('ornamentsLayer');
+            if (!layer) return;
+            layer.innerHTML = '';
+
+            appState.ornaments.forEach((orn, idx) => {
+                const meta = getOrnamentMeta(orn.type);
+                const el = document.createElement('button');
+                el.type = 'button';
+                el.className = 'ornament-node ornament-sway flex items-center justify-center w-9 h-9 sm:w-11 sm:h-11 rounded-full bg-slate-950/35 border border-white/25 backdrop-blur-[2px] shadow-lg text-2xl sm:text-3xl focus:outline-none';
+                el.style.left = `${orn.x}%`;
+                el.style.top = `${orn.y}%`;
+                el.style.setProperty('--sway-delay', `${(idx * 0.35).toFixed(2)}s`);
+                el.setAttribute('aria-label', `${orn.name} adlı kişinin dileği`);
+                el.innerHTML = `<span class="drop-shadow-[0_2px_4px_rgba(0,0,0,0.6)]">${meta.emoji}</span>`;
+
+                el.addEventListener('click', () => openViewModal(orn.id));
+                layer.appendChild(el);
+            });
+        }
+
+        /* =========================================================
+           6. MODAL VE BİLDİRİM (TOAST) YÖNETİMİ
+        ========================================================= */
+        function showToast(message, icon = '✨') {
+            const toast = document.getElementById('toast');
+            const msgEl = document.getElementById('toastMessage');
+            const iconEl = document.getElementById('toastIcon');
+            if (!toast || !msgEl || !iconEl) return;
+
+            msgEl.textContent = message;
+            iconEl.textContent = icon;
+            toast.classList.remove('hidden');
+            toast.classList.add('flex');
+
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                toast.classList.add('hidden');
+                toast.classList.remove('flex');
+            }, 2800);
+        }
+
+        function openModal(id) {
+            const el = document.getElementById(id);
+            if (el) {
+                el.classList.remove('hidden');
+                el.classList.add('flex');
+            }
+        }
+
+        function closeModal(id) {
+            const el = document.getElementById(id);
+            if (el) {
+                el.classList.add('hidden');
+                el.classList.remove('flex');
+            }
+        }
+
+        function openViewModal(ornamentId) {
+            const orn = appState.ornaments.find(o => o.id === ornamentId);
+            if (!orn) return;
+            activeViewOrnamentId = ornamentId;
+
+            const meta = getOrnamentMeta(orn.type);
+            document.getElementById('viewOrnamentBadge').textContent = meta.emoji;
+            document.getElementById('viewSender').textContent = orn.name;
+            document.getElementById('viewMessage').textContent = orn.message;
+            openModal('viewModal');
+        }
+
+        /* =========================================================
+           7. CANVAS KAR YAĞIŞI VE PARILDAYAN YILDIZLAR
+        ========================================================= */
+        function initSnowCanvas() {
+            try {
+                const canvas = document.getElementById('snowCanvas');
+                if (!canvas) return;
+                const ctx = canvas.getContext('2d');
+                let width = canvas.width = window.innerWidth;
+                let height = canvas.height = window.innerHeight;
+
+                const flakeCount = Math.min(85, Math.floor((width * height) / 14000));
+                const flakes = Array.from({ length: flakeCount }, () => ({
+                    x: Math.random() * width,
+                    y: Math.random() * height,
+                    r: Math.random() * 2.6 + 0.9,
+                    speedY: Math.random() * 1.1 + 0.4,
+                    speedX: Math.random() * 0.6 - 0.3,
+                    opacity: Math.random() * 0.65 + 0.25
+                }));
+
+                const stars = Array.from({ length: 42 }, () => ({
+                    x: Math.random() * width,
+                    y: Math.random() * (height * 0.65),
+                    r: Math.random() * 1.5 + 0.4,
+                    phase: Math.random() * Math.PI * 2,
+                    speed: Math.random() * 0.02 + 0.01
+                }));
+
+                window.addEventListener('resize', () => {
+                    width = canvas.width = window.innerWidth;
+                    height = canvas.height = window.innerHeight;
+                });
+
+                function animate() {
+                    ctx.clearRect(0, 0, width, height);
+
+                    // Parıldayan Yıldızlar
+                    for (const s of stars) {
+                        s.phase += s.speed;
+                        const alpha = 0.25 + (Math.sin(s.phase) + 1) * 0.32;
+                        ctx.beginPath();
+                        ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+                        ctx.fillStyle = `rgba(254, 240, 138, ${alpha.toFixed(2)})`;
+                        ctx.fill();
+                    }
+
+                    // Kar Taneleri
+                    for (const f of flakes) {
+                        f.y += f.speedY;
+                        f.x += f.speedX;
+                        if (f.y > height + 5) {
+                            f.y = -5;
+                            f.x = Math.random() * width;
+                        }
+                        if (f.x > width + 5) f.x = -5;
+                        if (f.x < -5) f.x = width + 5;
+
+                        ctx.beginPath();
+                        ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+                        ctx.fillStyle = `rgba(255, 255, 255, ${f.opacity})`;
+                        ctx.fill();
+                    }
+
+                    requestAnimationFrame(animate);
+                }
+
+                animate();
+            } catch (err) {
+                console.warn('Kar animasyonu başlatılamadı:', err);
+            }
+        }
+
+        /* =========================================================
+           8. WEB AUDIO API: ORİJİNAL "WE WISH YOU A MERRY CHRISTMAS"
+              (Müzik Kutusu / Celesta Tınısı, Varsayılan AÇIK)
+        ========================================================= */
+        let audioCtx = null;
+        let isMusicOn = true;
+        let isSchedulerRunning = false;
+        let musicLoopTimer = null;
+        let waitingForInteraction = false;
+
+        const N = {
+            C4: 261.63, D4: 293.66, E4: 329.63, F4: 349.23,
+            G4: 392.00, A4: 440.00, B4: 493.88,
+            C5: 523.25, D5: 587.33, E5: 659.25, F5: 698.46,
+            G5: 783.99
+        };
+
+        const BEAT_DURATION = 0.38;
+        const MELODY_SCORE = [
+            // "We wish you a Merry Christmas"
+            [N.G4, 1, N.C4],
+            [N.C5, 1, N.C4], [N.C5, 0.5, null], [N.D5, 0.5, null], [N.C5, 0.5, null], [N.B4, 0.5, null],
+            [N.A4, 1, N.F4], [N.A4, 1, null], [N.A4, 1, null],
+            // "We wish you a Merry Christmas"
+            [N.D5, 1, N.G4], [N.D5, 0.5, null], [N.E5, 0.5, null], [N.D5, 0.5, null], [N.C5, 0.5, null],
+            [N.B4, 1, N.G4], [N.G4, 1, null], [N.G4, 1, null],
+            // "We wish you a Merry Christmas"
+            [N.E5, 1, N.A4], [N.E5, 0.5, null], [N.F5, 0.5, null], [N.E5, 0.5, null], [N.D5, 0.5, null],
+            [N.C5, 1, N.F4], [N.A4, 1, null], [N.G4, 0.5, null], [N.G4, 0.5, null],
+            // "And a Happy New Year!"
+            [N.A4, 1, N.D4], [N.D5, 1, N.G4], [N.B4, 1, N.G4],
+            [N.C5, 2, N.C4], [N.G4, 1, null],
+            // "Good tidings we bring to you and your kin"
+            [N.C5, 1, N.C4], [N.C5, 1, null], [N.C5, 1, null],
+            [N.B4, 2, N.G4], [N.B4, 1, null],
+            [N.C5, 1, N.F4], [N.B4, 1, null], [N.A4, 1, null],
+            [N.G4, 2, N.C4], [N.D5, 1, null],
+            // "Good tidings for Christmas and a Happy New Year!"
+            [N.E5, 1, N.C4], [N.D5, 0.5, null], [N.C5, 0.5, null], [N.D5, 0.5, null], [N.C5, 0.5, null],
+            [N.G5, 1, N.F4], [N.G4, 1, null], [N.G4, 0.5, null], [N.G4, 0.5, null],
+            [N.A4, 1, N.D4], [N.D5, 1, N.G4], [N.B4, 1, N.G4],
+            [N.C5, 2.5, N.C4], [0, 0.5, null]
+        ];
+
+        function initAudioContext() {
+            try {
+                if (!audioCtx) {
+                    const AudioCtor = window.AudioContext || window.webkitAudioContext;
+                    if (!AudioCtor) return null;
+                    audioCtx = new AudioCtor();
+                }
+                return audioCtx;
+            } catch (e) {
+                return null;
+            }
+        }
+
+        function playMusicBoxNote(freq, startTime, duration, volume = 0.09) {
+            try {
+                if (!audioCtx || !freq || freq <= 0) return;
+                const osc1 = audioCtx.createOscillator();
+                const gain1 = audioCtx.createGain();
+                osc1.type = 'sine';
+                osc1.frequency.setValueAtTime(freq, startTime);
+
+                const osc2 = audioCtx.createOscillator();
+                const gain2 = audioCtx.createGain();
+                osc2.type = 'triangle';
+                osc2.frequency.setValueAtTime(freq * 2, startTime);
+
+                gain1.gain.setValueAtTime(0.0001, startTime);
+                gain1.gain.linearRampToValueAtTime(volume, startTime + 0.015);
+                gain1.gain.exponentialRampToValueAtTime(0.0001, startTime + Math.max(duration * 1.45, 0.55));
+
+                gain2.gain.setValueAtTime(0.0001, startTime);
+                gain2.gain.linearRampToValueAtTime(volume * 0.22, startTime + 0.01);
+                gain2.gain.exponentialRampToValueAtTime(0.0001, startTime + Math.max(duration * 0.8, 0.35));
+
+                osc1.connect(gain1);
+                gain1.connect(audioCtx.destination);
+                osc2.connect(gain2);
+                gain2.connect(audioCtx.destination);
+
+                osc1.start(startTime);
+                osc2.start(startTime);
+                osc1.stop(startTime + Math.max(duration * 1.5, 0.6));
+                osc2.stop(startTime + Math.max(duration * 0.9, 0.4));
+            } catch (e) {
+                // Ses hataları sessizce yutulur
+            }
+        }
+
+        function updateMusicButtonUI() {
+            const btn = document.getElementById('musicToggleBtn');
+            const icon = document.getElementById('musicIcon');
+            const label = document.getElementById('musicLabel');
+            if (!btn || !icon || !label) return;
+
+            if (isMusicOn) {
+                icon.textContent = '🔔';
+                label.textContent = 'Ses Açık';
+                btn.classList.add('border-amber-400/45', 'bg-amber-500/15');
+            } else {
+                icon.textContent = '🔇';
+                label.textContent = 'Ses Kapalı';
+                btn.classList.remove('border-amber-400/45', 'bg-amber-500/15');
+            }
+        }
+
+        function scheduleMelodyLoop() {
+            try {
+                if (!isMusicOn || isSchedulerRunning) return;
+                const ctx = initAudioContext();
+                if (!ctx || ctx.state !== 'running') return;
+
+                isSchedulerRunning = true;
+                let time = ctx.currentTime + 0.06;
+                let totalDuration = 0;
+
+                for (const [freq, beats, bassFreq] of MELODY_SCORE) {
+                    const dur = beats * BEAT_DURATION;
+                    if (freq > 0) playMusicBoxNote(freq, time, dur, 0.095);
+                    if (bassFreq) playMusicBoxNote(bassFreq, time, dur * 2.2, 0.032);
+                    time += dur;
+                    totalDuration += dur;
+                }
+
+                clearTimeout(musicLoopTimer);
+                musicLoopTimer = setTimeout(() => {
+                    isSchedulerRunning = false;
+                    if (isMusicOn) scheduleMelodyLoop();
+                }, Math.max(120, (totalDuration - 0.05) * 1000));
+            } catch (e) {
+                isSchedulerRunning = false;
+            }
+        }
+
+        function removeInteractionListeners() {
+            if (!waitingForInteraction) return;
+            waitingForInteraction = false;
+            ['click', 'touchstart', 'pointerdown', 'keydown'].forEach(evt => {
+                document.removeEventListener(evt, handleFirstInteraction, true);
+            });
+        }
+
+        function handleFirstInteraction() {
+            try {
+                if (!isMusicOn) {
+                    removeInteractionListeners();
+                    return;
+                }
+                const ctx = initAudioContext();
+                if (!ctx) return;
+                ctx.resume().then(() => {
+                    if (ctx.state === 'running' && isMusicOn) {
+                        removeInteractionListeners();
+                        scheduleMelodyLoop();
+                    }
+                }).catch(() => {});
+            } catch (e) {}
+        }
+
+        function tryAutoStartMusic() {
+            try {
+                const ctx = initAudioContext();
+                if (!ctx) return;
+                ctx.resume().then(() => {
+                    if (ctx.state === 'running' && isMusicOn) {
+                        removeInteractionListeners();
+                        scheduleMelodyLoop();
+                    }
+                }).catch(() => {});
+
+                if (ctx.state !== 'running' && !waitingForInteraction) {
+                    waitingForInteraction = true;
+                    ['click', 'touchstart', 'pointerdown', 'keydown'].forEach(evt => {
+                        document.addEventListener(evt, handleFirstInteraction, { capture: true, passive: true });
+                    });
+                }
+            } catch (e) {}
+        }
+
+        function toggleMusic() {
+            try {
+                if (!isMusicOn) {
+                    isMusicOn = true;
+                    updateMusicButtonUI();
+                    tryAutoStartMusic();
+                    showToast('Yılbaşı melodisi açıldı', '🎵');
+                } else {
+                    isMusicOn = false;
+                    isSchedulerRunning = false;
+                    clearTimeout(musicLoopTimer);
+                    removeInteractionListeners();
+                    if (audioCtx && audioCtx.state === 'running') {
+                        audioCtx.suspend().catch(() => {});
+                    }
+                    updateMusicButtonUI();
+                    showToast('Ses kapatıldı', '🔇');
+                }
+            } catch (e) {}
+        }
+
+        /* =========================================================
+           9. UYGULAMA BAŞLATMA VE OLAY DİNLEYİCİLERİ
+        ========================================================= */
+        try {
+            appState = loadInitialState();
+            renderLights();
+            renderOrnamentTypeSelector();
+            renderApp();
+            initSnowCanvas();
+
+            // Ses varsayılan olarak açık başlatılır
+            updateMusicButtonUI();
+            tryAutoStartMusic();
+
+            // Ses Butonu
+            document.getElementById('musicToggleBtn').addEventListener('click', toggleMusic);
+
+            // Modal Açma
+            document.getElementById('openAddModalBtn').addEventListener('click', () => {
+                document.getElementById('addOrnamentForm').reset();
+                document.getElementById('charCount').textContent = '0';
+                selectedOrnamentType = 'red_ball';
+                renderOrnamentTypeSelector();
+                openModal('addModal');
+            });
+
+            document.getElementById('openShareModalBtn').addEventListener('click', () => {
+                document.getElementById('customTitleInput').value = appState.title;
+                document.getElementById('shareLinkResult').classList.add('hidden');
+                openModal('shareModal');
+            });
+
+            // Modal Kapatma
+            document.querySelectorAll('[data-close]').forEach(btn => {
+                btn.addEventListener('click', () => closeModal(btn.dataset.close));
+            });
+
+            ['addModal', 'viewModal', 'shareModal'].forEach(id => {
+                const modal = document.getElementById(id);
+                modal.addEventListener('click', (e) => {
+                    if (e.target === modal) closeModal(id);
+                });
+            });
+
+            // Karakter Sayacı
+            document.getElementById('wishMessage').addEventListener('input', (e) => {
+                document.getElementById('charCount').textContent = e.target.value.length;
+            });
+
+            // Yeni Süs Ekleme
+            document.getElementById('addOrnamentForm').addEventListener('submit', (e) => {
+                e.preventDefault();
+                const name = document.getElementById('senderName').value.trim();
+                const message = document.getElementById('wishMessage').value.trim();
+                if (!name || !message) return;
+
+                const pos = getNextOrnamentPosition();
+                const newOrnament = {
+                    id: 'orn-' + Date.now() + '-' + Math.floor(Math.random() * 1000),
+                    name,
+                    type: selectedOrnamentType,
+                    message,
+                    x: pos.x,
+                    y: pos.y
+                };
+
+                appState.ornaments.push(newOrnament);
+                saveToLocalStorage(appState);
+                updateURLHash(appState);
+                renderApp();
+                closeModal('addModal');
+                showToast('Süsün ağaca asıldı!', '🎁');
+            });
+
+            // Süs Silme
+            document.getElementById('deleteOrnamentBtn').addEventListener('click', () => {
+                if (!activeViewOrnamentId) return;
+                appState.ornaments = appState.ornaments.filter(o => o.id !== activeViewOrnamentId);
+                saveToLocalStorage(appState);
+                updateURLHash(appState);
+                renderApp();
+                closeModal('viewModal');
+                showToast('Süs ağaçtan kaldırıldı.', '🗑️');
+            });
+
+            // Özel Link Oluşturma
+            document.getElementById('generateLinkBtn').addEventListener('click', () => {
+                const customTitle = document.getElementById('customTitleInput').value.trim();
+                appState.title = customTitle || '2027 Yılbaşı Ağacım';
+                saveToLocalStorage(appState);
+                renderApp();
+
+                const encoded = encodeStateToBase64(appState);
+                const baseUrl = window.location.href.split('#')[0];
+                const shareUrl = `${baseUrl}#data=${encoded}`;
+
+                history.replaceState(null, '', `#data=${encoded}`);
+                document.getElementById('shareLinkInput').value = shareUrl;
+                document.getElementById('shareLinkResult').classList.remove('hidden');
+                showToast('Kişiye özel linkin oluşturuldu!', '✨');
+            });
+
+            // Link Kopyalama (iFrame uyumlu)
+            document.getElementById('copyLinkBtn').addEventListener('click', () => {
+                const input = document.getElementById('shareLinkInput');
+                input.select();
+                input.setSelectionRange(0, 99999);
+                try {
+                    document.execCommand('copy');
+                    showToast('Link panoya kopyalandı!', '📋');
+                } catch (err) {
+                    showToast('Linki manuel kopyalayabilirsiniz.', '⚠️');
+                }
+            });
+
+            // Varsayılana Sıfırla
+            document.getElementById('resetTreeBtn').addEventListener('click', () => {
+                appState = JSON.parse(JSON.stringify(DEFAULT_STATE));
+                saveToLocalStorage(appState);
+                history.replaceState(null, '', window.location.pathname + window.location.search);
+                renderApp();
+                closeModal('shareModal');
+                showToast('Ağaç varsayılan haline sıfırlandı.', '🔄');
+            });
+        } catch (err) {
+            console.error('Uygulama başlatma hatası:', err);
+        }
+    </script>
+</body>
+</html>
